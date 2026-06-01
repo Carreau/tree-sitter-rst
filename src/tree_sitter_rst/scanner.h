@@ -27,6 +27,13 @@ struct RSTScanner {
   int* indent_stack;
   unsigned length;
 
+  // Length of the indentation stack inside the directive whose option field
+  // list is being parsed, or 0 when not in one. Used to
+  // make a value-less option followed by a blank line end the option list (so
+  // the indented block after it becomes the directive's content) instead of
+  // greedily absorbing that block as the option's field body.
+  unsigned options_depth;
+
   void (*push)(RSTScanner* scanner, int value);
   int (*pop)(RSTScanner* scanner);
   int (*back)(const RSTScanner* scanner);
