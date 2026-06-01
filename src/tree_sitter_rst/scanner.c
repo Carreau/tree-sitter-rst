@@ -27,6 +27,7 @@ static RSTScanner* new_rst_scanner()
   scanner->advance = rst_scanner_advance;
   scanner->skip = rst_scanner_skip;
   scanner->length = 0;
+  scanner->options_depth = 0;
 
   scanner->push = rst_scanner_push;
   scanner->pop = rst_scanner_pop;
@@ -91,7 +92,12 @@ static int rst_scanner_pop(RSTScanner* scanner)
   if (scanner->length <= 0) {
     return 0;
   }
-  return scanner->indent_stack[--scanner->length];
+  int value = scanner->indent_stack[--scanner->length];
+  // Leaving the directive ends its option list, even without a blank line.
+  if (scanner->length < scanner->options_depth) {
+    scanner->options_depth = 0;
+  }
+  return value;
 }
 
 static int rst_scanner_back(const RSTScanner* scanner)
@@ -104,23 +110,30 @@ static int rst_scanner_back(const RSTScanner* scanner)
 
 static unsigned rst_scanner_serialize(RSTScanner* scanner, char* buffer)
 {
+  // The options depth comes first; the indentation stack follows.
+  unsigned offset = sizeof(scanner->options_depth);
+  memcpy(buffer, &scanner->options_depth, offset);
+
   unsigned n = scanner->length;
   unsigned bytes = n * sizeof(int);
-  if (bytes > TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
-    n = TREE_SITTER_SERIALIZATION_BUFFER_SIZE / sizeof(int);
+  if (offset + bytes > TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
+    n = (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - offset) / sizeof(int);
     bytes = n * sizeof(int);
   }
-  memcpy(buffer, scanner->indent_stack, bytes);
-  return bytes;
+  memcpy(buffer + offset, scanner->indent_stack, bytes);
+  return offset + bytes;
 }
 
 static void rst_scanner_deserialize(RSTScanner* scanner, const char* buffer, unsigned length)
 {
-  if (buffer != NULL && length > 0) {
-    memcpy(scanner->indent_stack, buffer, length);
-    scanner->length = length / sizeof(int);
-  } else {
-    scanner->length = 0;
+  scanner->options_depth = 0;
+  scanner->length = 0;
+  unsigned offset = sizeof(scanner->options_depth);
+  if (buffer != NULL && length >= offset) {
+    memcpy(&scanner->options_depth, buffer, offset);
+    unsigned bytes = length - offset;
+    memcpy(scanner->indent_stack, buffer + offset, bytes);
+    scanner->length = bytes / sizeof(int);
   }
 }
 
