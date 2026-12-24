@@ -517,17 +517,17 @@ static bool parse_inner_list_element(RSTScanner* scanner, int consumed_chars, en
       }
     } else if (token_type == T_EXPLICIT_MARKUP_START) {
       int stop_indent = scanner->back(scanner);
+      // Footnotes, citations and targets hold regular body elements (or a
+      // link), so only the first line sets their indentation.
+      bool is_label = scanner->lookahead == '[' || scanner->lookahead == '_';
       advance_to_next_line(scanner);
 
-      // The first non-empty line after the marker normally sets the
-      // indentation of the body. For directives whose arguments continue
-      // on a more deeply indented line (e.g. ``.. list-table:: Title\n
-      // <aligned continuation>\n   :option: value``), that first line is
-      // not where the body actually lives. Use the minimum indent over
-      // the lines that follow the marker (across blank lines), bounded
-      // by the directive's own indent, so the option/content line
-      // beneath the continuation still anchors the body indent.
-      indent = min_indent_in_block(scanner, stop_indent);
+      // The body of a directive or comment lives at the smallest indentation
+      // of the lines below the marker. Usually that's the first one, but
+      // arguments can continue on a deeper line, and content can start with
+      // a deeper block.
+      indent = is_label ? skip_blank_lines_get_indent(scanner)
+                        : min_indent_in_block(scanner, stop_indent);
       if (indent <= stop_indent) {
         indent = stop_indent + 1;
       }

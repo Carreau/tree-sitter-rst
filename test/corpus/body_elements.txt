@@ -1294,3 +1294,70 @@ Tables inside list items
     (list_item
       (body
         (paragraph)))))
+
+================================================================================
+Directive with arguments continued at the body indent
+================================================================================
+
+.. list-table:: title
+   continuation
+   :header-rows: 1
+
+   * - A
+     - B
+
+.. image:: a
+   b
+   :width: 1
+
+.. note:: This isn't an argument
+   but content.
+
+--------------------------------------------------------------------------------
+
+(document
+  (directive
+    (type)
+    (body
+      (arguments)
+      (options
+        (field
+          (field_name)
+          (field_body
+            (paragraph))))
+      (content)))
+  (directive
+    (type)
+    (body
+      (arguments)
+      (options
+        (field
+          (field_name)
+          (field_body
+            (paragraph))))))
+  (directive
+    (type)
+    (body
+      (arguments)
+      (content))))
+
+================================================================================
+Directive content that starts with a deeper block
+================================================================================
+
+.. note::
+
+       quote
+
+   paragraph
+
+Outside.
+
+--------------------------------------------------------------------------------
+
+(document
+  (directive
+    (type)
+    (body
+      (content)))
+  (paragraph))

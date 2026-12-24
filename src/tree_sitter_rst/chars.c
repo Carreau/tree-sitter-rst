@@ -382,7 +382,7 @@ static int skip_blank_lines_get_indent(RSTScanner* scanner)
 static int min_indent_in_block(RSTScanner* scanner, int stop_indent)
 {
   int min_indent = skip_blank_lines_get_indent(scanner);
-  if (scanner->lookahead == CHAR_EOF) {
+  if (scanner->lookahead == CHAR_EOF || min_indent <= stop_indent) {
     return min_indent;
   }
   // Skip past the first non-empty line.
