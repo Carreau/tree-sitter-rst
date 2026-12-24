@@ -39,9 +39,7 @@ def test_queries_dir_has_highlights() -> None:
     assert "highlights.scm" in files
 
 
-@pytest.mark.parametrize(
-    "query_file", _query_files(), ids=lambda p: p.name
-)
+@pytest.mark.parametrize("query_file", _query_files(), ids=lambda p: p.name)
 def test_query_compiles(language: tree_sitter.Language, query_file: Path) -> None:
     """Every shipped query must compile against the current grammar.
 
@@ -78,13 +76,13 @@ A paragraph with *emphasis*, **strong**, ``literal`` and a reference_.
 
 
 @pytest.fixture(scope="module")
-def highlight_captures(language: tree_sitter.Language) -> dict[str, list[tree_sitter.Node]]:
+def highlight_captures(
+    language: tree_sitter.Language,
+) -> dict[str, list[tree_sitter.Node]]:
     parser = tree_sitter.Parser(language)
     tree = parser.parse(SAMPLE)
     assert not tree.root_node.has_error, tree.root_node
-    query = tree_sitter.Query(
-        language, (QUERIES_DIR / "highlights.scm").read_text()
-    )
+    query = tree_sitter.Query(language, (QUERIES_DIR / "highlights.scm").read_text())
     cursor = tree_sitter.QueryCursor(query)
     return cursor.captures(tree.root_node)
 
