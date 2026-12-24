@@ -694,7 +694,18 @@ module.exports = grammar({
           ),
         ),
       ),
-      // Directives with multiline arguments are split as arguments + content
+      // Directives with arguments continued at the body indent, followed by
+      // options. The options show that the continuation isn't content.
+      seq(
+        alias($._continued_arguments, $.arguments),
+        alias($.field_list, $.options),
+        choice(
+          $._dedent,
+          seq($._blankline, alias($._indented_text_block, $.content)),
+        ),
+      ),
+      // Without options, a second line at the body indent is ambiguous: it's
+      // content for ``note`` but an argument for ``image``. Treat it as content.
       seq(
         alias($._text_line, $.arguments),
         alias($._indented_text_block, $.content),
@@ -772,6 +783,8 @@ module.exports = grammar({
       repeat1(alias($._text, 'text')),
       $._newline,
     ),
+
+    _continued_arguments: $ => seq($._text_line, $._text_block),
 
     _multiline_arguments: $ => seq(
       $._text_line,
