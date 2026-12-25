@@ -299,3 +299,23 @@ Directive with multi-line argument separated from options/body by blank lines (#
           (field_body
             (paragraph))))
       (content))))
+
+================================================================================
+Directive with a multi-line argument followed by text at the body indent
+================================================================================
+
+.. math:: f(r) = A [
+        b
+    ] c
+
+End
+
+--------------------------------------------------------------------------------
+
+(document
+  (directive
+    name: (type)
+    body: (body
+      (arguments)
+      (content)))
+  (paragraph))
