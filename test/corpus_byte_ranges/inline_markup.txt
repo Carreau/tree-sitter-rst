@@ -594,3 +594,40 @@ Role after a space is not a suffix role
 (document [0..9]
   (paragraph [0..9]
     (interpreted_text [0..3])))
+
+========================================
+Pipes that do not close a substitution reference
+========================================
+
+Return |x|^2 or int |str|None.
+
+---
+
+(document [0..30]
+  (paragraph [0..30]))
+
+========================================
+Substitution reference with a pipe in the name
+========================================
+
+The |x|y| norm
+
+---
+
+(document [0..14]
+  (paragraph [0..14]
+    (substitution_reference [4..9]
+      (name [5..8]))))
+
+========================================
+Inline target closes only before a space or punctuation
+========================================
+
+x _`a`b c` d
+
+---
+
+(document [0..12]
+  (paragraph [0..12]
+    (inline_target [2..10]
+      (name [4..9]))))

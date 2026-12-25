@@ -1347,10 +1347,11 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
 // interpreted_text sub-tokens
 // ---------------------------------------------------------------------------
 
-// Whether the backtick that was just consumed closes interpreted text. The
-// caller checks that it isn't escaped or preceded by a whitespace. This must
-// accept the same close that parse_inner_inline_markup found.
-static bool is_interpreted_text_close(RSTScanner* scanner)
+// Whether the backtick that was just consumed closes interpreted text or an
+// inline target. The caller checks that it isn't escaped or preceded by a
+// whitespace. For interpreted text, this must accept the same close that
+// parse_inner_inline_markup found.
+static bool is_backtick_close(RSTScanner* scanner)
 {
   return is_space(scanner->lookahead) || is_end_char(scanner->lookahead);
 }
@@ -1369,7 +1370,7 @@ static bool parse_interpreted_text_content(RSTScanner* scanner)
   // A backtick can only be here after an escape sequence.
   if (scanner->lookahead == '`') {
     scanner->advance(scanner);
-    if (is_interpreted_text_close(scanner) && valid_symbols[T_INTERPRETED_TEXT_CLOSE]) {
+    if (is_backtick_close(scanner) && valid_symbols[T_INTERPRETED_TEXT_CLOSE]) {
       lexer->mark_end(lexer);
       lexer->result_symbol = T_INTERPRETED_TEXT_CLOSE;
       return true;
@@ -1409,7 +1410,7 @@ static bool parse_interpreted_text_content(RSTScanner* scanner)
     if (scanner->lookahead == '`' && !is_space(scanner->previous)) {
       lexer->mark_end(lexer);
       scanner->advance(scanner);
-      if (is_interpreted_text_close(scanner)) {
+      if (is_backtick_close(scanner)) {
         lexer->result_symbol = T_INTERPRETED_TEXT_BODY;
         return true;
       }
@@ -1423,6 +1424,19 @@ static bool parse_interpreted_text_content(RSTScanner* scanner)
 // ---------------------------------------------------------------------------
 // substitution_reference sub-tokens
 // ---------------------------------------------------------------------------
+
+// Consumes a '|' and the optional '_' / '__' after it (|name|_ or |name|__),
+// and checks if they close a substitution reference. Like any other inline
+// markup, the close must be followed by a whitespace or an end char.
+static bool consume_substitution_close(RSTScanner* scanner)
+{
+  scanner->advance(scanner); // consume '|'
+  for (int i = 0; i < 2 && scanner->lookahead == '_'; i++) {
+    scanner->advance(scanner);
+  }
+  return is_space(scanner->lookahead) || is_end_char(scanner->lookahead)
+      || scanner->lookahead == CHAR_EOF;
+}
 
 // Called after '|' is already consumed and mark_end is set to after '|'.
 // Speculatively scans to verify a valid close '|' exists, then returns
@@ -1467,15 +1481,13 @@ static bool parse_substitution_open_inner(RSTScanner* scanner)
       is_escaped = false;
       continue;
     }
-    if (!is_escaped && scanner->lookahead == '|') {
-      // Valid close found (must not end with whitespace).
-      if (consumed > 0 && !is_space(scanner->previous)) {
+    if (!is_escaped && scanner->lookahead == '|' && consumed > 0 && !is_space(scanner->previous)) {
+      if (consume_substitution_close(scanner)) {
         lexer->result_symbol = T_SUBSTITUTION_OPEN;
         return true;
       }
-      scanner->lookahead = saved_lookahead;
-      scanner->previous = saved_previous;
-      return false;
+      // Not a close (e.g. the second '|' in |a|b|), it's part of the name.
+      continue;
     }
     if (scanner->lookahead == '\\') {
       is_escaped = !is_escaped;
@@ -1501,32 +1513,31 @@ static bool parse_substitution_name(RSTScanner* scanner)
   // Sync scanner->lookahead: the preceding speculative scan in
   // parse_substitution_open_inner may have left scanner->lookahead stale.
   scanner->lookahead = lexer->lookahead;
+  // This must find the same close as parse_substitution_open_inner.
   int consumed = 0;
-  bool word_found = false;
+  bool is_escaped = false;
   while (scanner->lookahead != CHAR_EOF) {
     if (is_newline(scanner->lookahead)) {
-      if (!word_found) {
-        word_found = true;
-        lexer->mark_end(lexer);
-      }
       scanner->advance(scanner);
       int indent = get_indent_level(scanner);
       if (indent != scanner->back(scanner) || is_newline(scanner->lookahead)) {
         return false;
       }
+      is_escaped = false;
       continue;
     }
-    if (scanner->lookahead == '|') {
-      if (consumed > 0 && !is_space(scanner->previous)) {
-        lexer->mark_end(lexer);
+    if (!is_escaped && scanner->lookahead == '|' && consumed > 0 && !is_space(scanner->previous)) {
+      lexer->mark_end(lexer);
+      if (consume_substitution_close(scanner)) {
         lexer->result_symbol = T_SUBSTITUTION_NAME;
         return true;
       }
-      return false;
+      continue;
     }
-    if (!word_found && is_space(scanner->lookahead)) {
-      word_found = true;
-      lexer->mark_end(lexer);
+    if (scanner->lookahead == '\\') {
+      is_escaped = !is_escaped;
+    } else {
+      is_escaped = false;
     }
     scanner->advance(scanner);
     consumed++;
@@ -1543,15 +1554,7 @@ static bool parse_substitution_close(RSTScanner* scanner)
   if (scanner->lookahead != '|' || !scanner->valid_symbols[T_SUBSTITUTION_CLOSE]) {
     return false;
   }
-  scanner->advance(scanner); // consume '|'
-  // Consume optional trailing '_' / '__' (|name|_ or |name|__).
-  if (scanner->lookahead == '_') {
-    scanner->advance(scanner);
-    if (scanner->lookahead == '_') {
-      scanner->advance(scanner);
-    }
-  }
-  if (is_space(scanner->lookahead) || is_end_char(scanner->lookahead)) {
+  if (consume_substitution_close(scanner)) {
     lexer->mark_end(lexer);
     lexer->result_symbol = T_SUBSTITUTION_CLOSE;
     return true;
@@ -1594,14 +1597,13 @@ static bool parse_inline_target_open_inner(RSTScanner* scanner)
       is_escaped = false;
       continue;
     }
-    if (!is_escaped && scanner->lookahead == '`') {
-      if (consumed > 0 && !is_space(scanner->previous)) {
+    if (!is_escaped && scanner->lookahead == '`' && consumed > 0 && !is_space(scanner->previous)) {
+      scanner->advance(scanner);
+      if (is_backtick_close(scanner)) {
         lexer->result_symbol = T_INLINE_TARGET_OPEN;
         return true;
       }
-      scanner->lookahead = saved_lookahead;
-      scanner->previous = saved_previous;
-      return false;
+      continue;
     }
     if (scanner->lookahead == '\\') {
       is_escaped = !is_escaped;
@@ -1637,13 +1639,14 @@ static bool parse_inline_target_name(RSTScanner* scanner)
       is_escaped = false;
       continue;
     }
-    if (!is_escaped && scanner->lookahead == '`') {
-      if (consumed > 0 && !is_space(scanner->previous)) {
-        lexer->mark_end(lexer);
+    if (!is_escaped && scanner->lookahead == '`' && consumed > 0 && !is_space(scanner->previous)) {
+      lexer->mark_end(lexer);
+      scanner->advance(scanner);
+      if (is_backtick_close(scanner)) {
         lexer->result_symbol = T_INLINE_TARGET_NAME;
         return true;
       }
-      return false;
+      continue;
     }
     if (scanner->lookahead == '\\') {
       is_escaped = !is_escaped;
