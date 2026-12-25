@@ -1842,6 +1842,9 @@ static bool parse_reference_bare_name(RSTScanner* scanner)
     }
     if (is_start_char(scanner->lookahead) && !is_word) {
       is_word = true;
+      // If this isn't a reference, the text ends here, so that the next scan
+      // starts at this char (e.g. the ``::`` in ``Example 1::``).
+      lexer->mark_end(lexer);
     }
     if (is_internal_reference_char(scanner->lookahead)) {
       if (internal_symbol) {

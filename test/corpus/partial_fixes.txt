@@ -319,3 +319,23 @@ End
       (arguments)
       (content)))
   (paragraph))
+
+================================================================================
+Literal block after a word that looks like a reference
+================================================================================
+
+Example 1::
+
+    code
+
+Decorated with @overload::
+
+    code
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (literal_block))
+  (paragraph
+    (literal_block)))
