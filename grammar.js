@@ -686,7 +686,7 @@ module.exports = grammar({
           ),
           // arguments + content
           seq(
-            $._blankline,
+            optional($._blankline),
             alias($._indented_text_block, $.content),
           ),
           // arguments + options + content
