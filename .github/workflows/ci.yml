@@ -29,7 +29,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt, clippy
       - name: Check formatting
@@ -50,7 +50,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.10"
+          python-version: "3.14"
       - name: Install ruff
         run: pip install ruff
       - name: Format
@@ -71,7 +71,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: "3.14"
       - name: Run Python tests
         run: make test-python
 
@@ -91,7 +91,7 @@ jobs:
         uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
         with:
           # Keep in sync with tree-sitter-cli in package-lock.json.
-          tree-sitter-ref: v0.26.11
+          tree-sitter-ref: v0.27.3
       - name: Regenerate bindings
         run: make generate-bindings
       - name: Check for drift
@@ -115,7 +115,7 @@ jobs:
         uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
         with:
           # Keep in sync with tree-sitter-cli in package-lock.json.
-          tree-sitter-ref: v0.26.11
+          tree-sitter-ref: v0.27.3
       - name: Rebuild wasm
         run: make wasm
       - name: Check for drift
@@ -137,9 +137,9 @@ jobs:
         uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
         with:
           # Keep in sync with tree-sitter-cli in package-lock.json.
-          tree-sitter-ref: v0.26.11
+          tree-sitter-ref: v0.27.3
       - name: Run tests
-        uses: tree-sitter/parser-test-action@v2
+        uses: tree-sitter/parser-test-action@92e35c06b51ea26c80ffbd3cc8d9286d9110df17 # v3
         with:
           test-rust: true
           test-node: false
@@ -151,12 +151,14 @@ jobs:
   python-build:
     name: Python build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The mac job covers macOS.
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,7 +166,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.10"
+          python-version: "3.10" # The oldest version we support.
       - name: Install build frontend
         run: pip install build
       - name: Build wheel
@@ -187,9 +189,9 @@ jobs:
         uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
         with:
           # Keep in sync with tree-sitter-cli in package-lock.json.
-          tree-sitter-ref: v0.26.11
+          tree-sitter-ref: v0.27.3
       - name: Run tests
-        uses: tree-sitter/parser-test-action@v2
+        uses: tree-sitter/parser-test-action@92e35c06b51ea26c80ffbd3cc8d9286d9110df17 # v3
         with:
           test-rust: true
           test-node: false
@@ -197,7 +199,11 @@ jobs:
           test-go: false
           test-swift: false
   mac:
+    # Tests and wheel build in one job: GitHub is short of Apple silicon runners,
+    # and cancels the jobs that don't get one in 15 minutes. See
+    # https://github.com/actions/runner-images/issues/15291.
     runs-on: macos-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -208,12 +214,25 @@ jobs:
         uses: tree-sitter/setup-action/cli@faab9a23fa6195da0f1cf868219cc1e89f238d3d # v2
         with:
           # Keep in sync with tree-sitter-cli in package-lock.json.
-          tree-sitter-ref: v0.26.11
+          tree-sitter-ref: v0.27.3
       - name: Run tests
-        uses: tree-sitter/parser-test-action@v2
+        uses: tree-sitter/parser-test-action@92e35c06b51ea26c80ffbd3cc8d9286d9110df17 # v3
         with:
           test-rust: true
           test-node: false
           test-python: true
           test-go: false
           test-swift: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10" # The oldest version we support.
+      - name: Install build frontend
+        run: pip install build
+      - name: Build wheel
+        run: python -m build
+      - name: Install wheel
+        run: pip install "$(ls dist/*.whl)" "tree-sitter~=0.25"
+        shell: bash
+      - name: Smoke-test import
+        run: python -c "import tree_sitter_rst; print(tree_sitter_rst.language())"
