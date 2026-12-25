@@ -292,7 +292,7 @@ static bool fallback_adornment(RSTScanner* scanner, int32_t adornment, int adorn
         }
         return parse_text(scanner, false);
       }
-      if (adornment == '`' && (valid_symbols[T_INTERPRETED_TEXT] || valid_symbols[T_INTERPRETED_TEXT_PREFIX])) {
+      if (adornment == '`' && (valid_symbols[T_INTERPRETED_TEXT_OPEN] || valid_symbols[T_INTERPRETED_TEXT_PREFIX_OPEN])) {
         return parse_inner_inline_markup(scanner, IM_INTERPRETED_TEXT | IM_INTERPRETED_TEXT_PREFIX);
       }
       if (adornment == '|' && valid_symbols[T_SUBSTITUTION_OPEN]) {
@@ -1179,7 +1179,7 @@ static bool parse_inline_markup(RSTScanner* scanner)
     type = IM_EMPHASIS;
   } else if (scanner->previous == '`' && scanner->lookahead == '`' && valid_symbols[T_LITERAL]) {
     type = IM_LITERAL;
-  } else if (scanner->previous == '`' && (valid_symbols[T_INTERPRETED_TEXT] || valid_symbols[T_INTERPRETED_TEXT_PREFIX])) {
+  } else if (scanner->previous == '`' && (valid_symbols[T_INTERPRETED_TEXT_OPEN] || valid_symbols[T_INTERPRETED_TEXT_PREFIX_OPEN])) {
     type = IM_INTERPRETED_TEXT | IM_INTERPRETED_TEXT_PREFIX;
   } else if (scanner->previous == '|' && valid_symbols[T_SUBSTITUTION_OPEN]) {
     return parse_substitution_open_inner(scanner);
@@ -1224,19 +1224,18 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
   bool word_found = false;
   bool is_escaped = false;
 
-  // If a reference may close this `\``-introduced markup, skip the
-  // word-boundary mark_end calls during the scan so the after-first-backtick
-  // mark_end (set by parse_inline_markup) is preserved. When the close is
-  // `\`_` / `\`__` we emit T_REFERENCE_OPEN_BACKTICK with that span.
-  bool reference_possible = valid_symbols[T_REFERENCE_OPEN_BACKTICK]
-      && (type & (IM_INTERPRETED_TEXT | IM_INTERPRETED_TEXT_PREFIX));
+  // Interpreted text and backticked references emit just their opening
+  // backtick here; this scan only checks that there is a valid close. Skip the
+  // word-boundary mark_end calls so the after-first-backtick mark_end (set by
+  // the caller) is preserved.
+  bool open_only = type & (IM_INTERPRETED_TEXT | IM_INTERPRETED_TEXT_PREFIX);
 
   while (scanner->lookahead != CHAR_EOF) {
     // Skip indentation
     if (is_newline(scanner->lookahead)) {
       if (!word_found) {
         word_found = true;
-        if (!reference_possible) {
+        if (!open_only) {
           lexer->mark_end(lexer);
         }
       }
@@ -1261,7 +1260,7 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
     // Mark the end of the word if a space was found
     if (!word_found && is_space(scanner->lookahead)) {
       word_found = true;
-      if (!reference_possible) {
+      if (!open_only) {
         lexer->mark_end(lexer);
       }
     }
@@ -1269,7 +1268,7 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
     // Mark the end of the word if a start char was found
     if (!word_found && is_start_char(scanner->lookahead)) {
       word_found = true;
-      if (!reference_possible) {
+      if (!open_only) {
         lexer->mark_end(lexer);
       }
     }
@@ -1301,29 +1300,22 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
       } else if ((type & IM_INTERPRETED_TEXT || type & IM_INTERPRETED_TEXT_PREFIX) && scanner->previous == '`') {
         // `\`text\`_` / `\`text\`__` -- emit just the opening backtick as
         // T_REFERENCE_OPEN_BACKTICK so the name / URI / end mark can be
-        // separated by subsequent scanner calls. mark_end is preserved at
-        // after-first-backtick because reference_possible suppressed the
-        // word-boundary mark_end during the scan.
-        if (scanner->lookahead == '_' && reference_possible) {
+        // separated by subsequent scanner calls.
+        if (scanner->lookahead == '_' && valid_symbols[T_REFERENCE_OPEN_BACKTICK]) {
           lexer->result_symbol = T_REFERENCE_OPEN_BACKTICK;
           return true;
         }
-        if (scanner->lookahead == ':' && type & IM_INTERPRETED_TEXT_PREFIX && valid_symbols[T_INTERPRETED_TEXT_PREFIX]) {
-          lexer->mark_end(lexer);
-          scanner->advance(scanner);
-          bool ok = parse_role_name(scanner);
-          if (ok) {
-            lexer->result_symbol = T_INTERPRETED_TEXT_PREFIX;
-            return true;
+        if (is_space(scanner->lookahead) || is_end_char(scanner->lookahead)) {
+          // The role, if any, follows the text (`text`:role:).
+          bool has_role = false;
+          if (scanner->lookahead == ':' && valid_symbols[T_INTERPRETED_TEXT_PREFIX_OPEN]) {
+            scanner->advance(scanner);
+            has_role = parse_role_name(scanner);
           }
-          if (valid_symbols[T_INTERPRETED_TEXT]) {
-            lexer->result_symbol = T_INTERPRETED_TEXT;
-            return true;
-          }
-          is_valid = false;
-        } else {
-          lexer->result_symbol = T_INTERPRETED_TEXT;
+          lexer->result_symbol = has_role ? T_INTERPRETED_TEXT_PREFIX_OPEN : T_INTERPRETED_TEXT_OPEN;
+          return true;
         }
+        is_valid = false;
       } else {
         is_valid = false;
       }
@@ -1349,6 +1341,83 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
     return parse_text(scanner, true);
   }
   return parse_text(scanner, false);
+}
+
+// ---------------------------------------------------------------------------
+// interpreted_text sub-tokens
+// ---------------------------------------------------------------------------
+
+// Whether the backtick that was just consumed closes interpreted text. The
+// caller checks that it isn't escaped or preceded by a whitespace. This must
+// accept the same close that parse_inner_inline_markup found.
+static bool is_interpreted_text_close(RSTScanner* scanner)
+{
+  return is_space(scanner->lookahead) || is_end_char(scanner->lookahead);
+}
+
+// Emits the next token inside interpreted text: T_INTERPRETED_TEXT_BODY,
+// T_ESCAPE_SEQUENCE or T_INTERPRETED_TEXT_CLOSE. The opening token is only
+// emitted when there is a valid close, so there is no need to validate the
+// content again.
+static bool parse_interpreted_text_content(RSTScanner* scanner)
+{
+  const bool* valid_symbols = scanner->valid_symbols;
+  TSLexer* lexer = scanner->lexer;
+  // The scan for the close may have left a stale lookahead.
+  scanner->lookahead = lexer->lookahead;
+
+  // A backtick can only be here after an escape sequence.
+  if (scanner->lookahead == '`') {
+    scanner->advance(scanner);
+    if (is_interpreted_text_close(scanner) && valid_symbols[T_INTERPRETED_TEXT_CLOSE]) {
+      lexer->mark_end(lexer);
+      lexer->result_symbol = T_INTERPRETED_TEXT_CLOSE;
+      return true;
+    }
+  } else if (scanner->lookahead == '\\') {
+    scanner->advance(scanner);
+    if (is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF) {
+      return false;
+    }
+    scanner->advance(scanner);
+    // A backtick after an escaped whitespace doesn't close the text. The next
+    // scan can't see that whitespace, so keep them together as text.
+    if (!is_space(scanner->previous) || scanner->lookahead != '`') {
+      if (!valid_symbols[T_ESCAPE_SEQUENCE]) {
+        return false;
+      }
+      lexer->mark_end(lexer);
+      lexer->result_symbol = T_ESCAPE_SEQUENCE;
+      return true;
+    }
+  }
+
+  while (scanner->lookahead != CHAR_EOF) {
+    if (is_newline(scanner->lookahead)) {
+      scanner->advance(scanner);
+      int indent = get_indent_level(scanner);
+      if (indent != scanner->back(scanner) || is_newline(scanner->lookahead)) {
+        return false;
+      }
+      continue;
+    }
+    if (scanner->lookahead == '\\') {
+      lexer->mark_end(lexer);
+      lexer->result_symbol = T_INTERPRETED_TEXT_BODY;
+      return true;
+    }
+    if (scanner->lookahead == '`' && !is_space(scanner->previous)) {
+      lexer->mark_end(lexer);
+      scanner->advance(scanner);
+      if (is_interpreted_text_close(scanner)) {
+        lexer->result_symbol = T_INTERPRETED_TEXT_BODY;
+        return true;
+      }
+      continue;
+    }
+    scanner->advance(scanner);
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------

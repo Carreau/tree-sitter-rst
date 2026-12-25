@@ -51,6 +51,8 @@ static bool parse_substitution_mark(RSTScanner* scanner);
 static bool parse_inline_markup(RSTScanner* scanner);
 static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type);
 
+static bool parse_interpreted_text_content(RSTScanner* scanner);
+
 static bool parse_substitution_open_inner(RSTScanner* scanner);
 static bool parse_substitution_name(RSTScanner* scanner);
 static bool parse_substitution_close(RSTScanner* scanner);

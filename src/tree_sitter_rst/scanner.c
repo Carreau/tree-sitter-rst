@@ -291,6 +291,9 @@ static bool rst_scanner_scan(RSTScanner* scanner)
   if (current == ']' && valid_symbols[T_REFERENCE_LABEL_CLOSE]) {
     return parse_reference_label_close(scanner);
   }
+  if (valid_symbols[T_INTERPRETED_TEXT_BODY]) {
+    return parse_interpreted_text_content(scanner);
+  }
   if (current == '_' && valid_symbols[T_REFERENCE_BARE_MARK]) {
     return parse_reference_bare_mark(scanner);
   }
@@ -298,8 +301,8 @@ static bool rst_scanner_scan(RSTScanner* scanner)
   if (is_inline_markup_start_char(current)
       && (valid_symbols[T_EMPHASIS]
           || valid_symbols[T_STRONG]
-          || valid_symbols[T_INTERPRETED_TEXT]
-          || valid_symbols[T_INTERPRETED_TEXT_PREFIX]
+          || valid_symbols[T_INTERPRETED_TEXT_OPEN]
+          || valid_symbols[T_INTERPRETED_TEXT_PREFIX_OPEN]
           || valid_symbols[T_LITERAL]
           || valid_symbols[T_SUBSTITUTION_OPEN]
           || valid_symbols[T_INLINE_TARGET_OPEN]
