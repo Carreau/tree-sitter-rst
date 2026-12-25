@@ -420,3 +420,177 @@ name__
   (paragraph [0..6]
     (reference [0..6]
       (name [0..4]))))
+
+========================================
+Closing backtick not preceded by whitespace closes the span
+========================================
+
+`text here is` raw something`
+
+---
+
+(document [0..29]
+  (paragraph [0..29]
+    (interpreted_text [0..14])))
+
+========================================
+Closing backtick preceded by whitespace does not close the span; later backtick closes it
+========================================
+
+`text here is `raw something`
+
+---
+
+(document [0..29]
+  (paragraph [0..29]
+    (interpreted_text [0..29])))
+
+========================================
+Both inner and outer closing backticks preceded by whitespace; last backtick closes span
+========================================
+
+`text here is ` raw something`
+
+---
+
+(document [0..30]
+  (paragraph [0..30]
+    (interpreted_text [0..30])))
+
+========================================
+Backslash-space before closing backtick prevents interpreted text (space still counts as whitespace)
+========================================
+
+`text here is\ ` and text after
+
+---
+
+(document [0..31]
+  (paragraph [0..31]
+    (escape_sequence [13..15])))
+
+========================================
+Interpreted text with escaped backtick emits escape_sequence child
+========================================
+
+`foo\`bar`
+
+---
+
+(document [0..10]
+  (paragraph [0..10]
+    (interpreted_text [0..10]
+      (escape_sequence [4..6]))))
+
+========================================
+Inline literal followed by end-char (period)
+========================================
+
+Hello ``code``.
+
+---
+
+(document [0..15]
+  (paragraph [0..15]
+    (literal [6..14])))
+
+========================================
+Inline literal followed by end-char (close paren)
+========================================
+
+a ``code``)
+
+---
+
+(document [0..11]
+  (paragraph [0..11]
+    (literal [2..10])))
+
+========================================
+Inline literal: extra backtick in content not followed by end-char does not close span
+========================================
+
+``abc```{rest``
+
+---
+
+(document [0..15]
+  (paragraph [0..15]
+    (literal [0..15])))
+
+========================================
+Multiline inline literal
+========================================
+
+``line1
+line2``
+
+---
+
+(document [0..15]
+  (paragraph [0..15]
+    (literal [0..15])))
+
+========================================
+Interpreted text with escaped backslash emits escape_sequence child
+========================================
+
+`text\\`
+
+---
+
+(document [0..8]
+  (paragraph [0..8]
+    (interpreted_text [0..8]
+      (escape_sequence [5..7]))))
+
+========================================
+Suffix role interpreted text
+========================================
+
+`text`:role:
+
+---
+
+(document [0..12]
+  (paragraph [0..12]
+    (interpreted_text [0..12]
+      (role [6..12]))))
+
+========================================
+Escaped space inside interpreted text with a role
+========================================
+
+:r:`a\ b`
+
+---
+
+(document [0..9]
+  (paragraph [0..9]
+    (interpreted_text [0..9]
+      (role [0..3])
+      (escape_sequence [5..7]))))
+
+========================================
+Backtick after an escaped space inside interpreted text
+========================================
+
+`a\ `b`
+
+---
+
+(document [0..7]
+  (paragraph [0..7]
+    (interpreted_text [0..7])))
+
+========================================
+Role after a space is not a suffix role
+========================================
+
+`a` :b: x
+
+---
+
+(document [0..9]
+  (paragraph [0..9]
+    (interpreted_text [0..3])))
