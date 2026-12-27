@@ -14,8 +14,7 @@ Bullet items containing colons (#16, #20)
         (body (paragraph)))
       (list_item
         (body
-          (paragraph
-            (ERROR)))))))
+          (paragraph))))))
 
 ================================================================================
 Indented bullet items with colons (#20)
@@ -35,12 +34,10 @@ Bullet list:
         (bullet_list
           (list_item
             (body
-              (paragraph
-                (ERROR))))
+              (paragraph)))
           (list_item
             (body
-              (paragraph
-                (ERROR)))))))))
+              (paragraph))))))))
 
 ================================================================================
 Footnote with colon in body (#45)
@@ -54,8 +51,7 @@ Footnote with colon in body (#45)
   (footnote
     name: (label)
     body: (body
-      (paragraph
-        (ERROR)))))
+      (paragraph))))
 
 ================================================================================
 Incomplete definition list between sections (#48)
@@ -74,8 +70,7 @@ Some text.
 (document
   (section
     (title))
-  (paragraph
-    (ERROR))
+  (paragraph)
   (section
     (title))
   (paragraph))
@@ -339,3 +334,82 @@ Decorated with @overload::
     (literal_block))
   (paragraph
     (literal_block)))
+
+================================================================================
+Spaced colon in a paragraph or list item is text, not a classifier
+================================================================================
+
+a : b
+
+the ratio is a : b today
+
+*M* : array of matrices
+
+- 0  : successful exit
+- >0 : not converged
+
+term : classifier
+    definition
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (paragraph)
+  (paragraph
+    (emphasis))
+  (bullet_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph))))
+  (definition_list
+    (list_item
+      (term)
+      (classifier)
+      (definition
+        (paragraph)))))
+
+================================================================================
+Paragraph ending in :: with no literal block stays a paragraph
+================================================================================
+
+Set the matrix from a 3x3 array::
+
+Get it back with a call::
+and more text on the next line.
+
+Used with components/scheduler.py::TaskGraph, which renders it.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (paragraph)
+  (paragraph))
+
+================================================================================
+Trailing whitespace stays outside paragraphs and titles
+================================================================================
+
+Summary. 
+
+Parameters 
+---------- 
+t : ndarray 
+    Knots 
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (section
+    (title))
+  (definition_list
+    (list_item
+      (term)
+      (classifier)
+      (definition
+        (paragraph)))))

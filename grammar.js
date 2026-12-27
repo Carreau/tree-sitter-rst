@@ -106,13 +106,12 @@ module.exports = grammar({
 
     $._invalid_token,
 
-    // Zero-width guard emitted by the scanner immediately after a
-    // classifier separator (` : `) when the line is followed by a more
-    // deeply indented continuation. Without this, tree-sitter's JS-level
-    // ``<ws>:<ws>`` token greedily commits to the definition-list branch
-    // for any colon with surrounding whitespace -- including those inside
-    // paragraphs, bullet items, and footnote bodies.
-    $._classifier_indent_check,
+    // Definition-list classifier separator (`` : ``). Emitted by the
+    // scanner only when the line is followed by a more deeply indented
+    // definition. A grammar-level ``<ws>:<ws>`` token used to win the lex
+    // wherever a definition-list term was still possible -- the first line
+    // of any paragraph or list item -- and turned ``a : b`` into an ERROR.
+    $._classifier_separator,
   ],
 
   extras: $ => [
@@ -349,8 +348,7 @@ module.exports = grammar({
 
     _classifiers: $ => repeat1(
       seq(
-        alias(token(seq(repeat1(WHITE_SPACE), ':', repeat1(WHITE_SPACE))), ':'),
-        $._classifier_indent_check,
+        alias($._classifier_separator, ':'),
         alias(repeat1($._inline_markup), $.classifier),
       ),
     ),
