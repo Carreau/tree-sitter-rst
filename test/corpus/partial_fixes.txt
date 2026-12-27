@@ -594,3 +594,19 @@ b: c
 
 (document
   (paragraph))
+
+================================================================================
+Escaped bar in a substitution definition
+================================================================================
+
+.. |a\| b| image:: x
+
+--------------------------------------------------------------------------------
+
+(document
+  (substitution_definition
+    (substitution)
+    (directive
+      (type)
+      (body
+        (arguments)))))
