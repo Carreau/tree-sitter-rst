@@ -2194,6 +2194,7 @@ static bool parse_inner_standalone_hyperlink(RSTScanner* scanner)
   bool is_word = false;
   if (is_start_char(scanner->lookahead)) {
     lexer->mark_end(lexer);
+    is_word = true;
   }
 
   bool is_valid = false;
