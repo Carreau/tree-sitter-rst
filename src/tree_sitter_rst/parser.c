@@ -898,6 +898,12 @@ static bool parse_anonymous_target_mark(RSTScanner* scanner)
 
   scanner->advance(scanner);
 
+  // The first thing in a nested body can also be an inline target.
+  if (scanner->lookahead == '`' && valid_symbols[T_INLINE_TARGET_OPEN]) {
+    scanner->advance(scanner);
+    lexer->mark_end(lexer);
+    return parse_inline_target_open_inner(scanner) || parse_text(scanner, false);
+  }
   if (scanner->lookahead != '_') {
     return false;
   }
@@ -1155,7 +1161,9 @@ static bool parse_line_block_mark(RSTScanner* scanner)
     return parse_inner_list_element(scanner, 1, T_LINE_BLOCK_MARK);
   }
 
-  return false;
+  // The first thing in a nested body can also be a substitution reference.
+  scanner->lexer->mark_end(scanner->lexer);
+  return parse_substitution_open_inner(scanner) || parse_text(scanner, false);
 }
 
 static bool parse_attribution_mark(RSTScanner* scanner)
