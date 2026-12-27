@@ -449,6 +449,47 @@ See http::
     (literal_block)))
 
 ================================================================================
+Substitution reference at the start of a nested body
+================================================================================
+
+- |sub| text
+
+:field: |sub| text
+
+--------------------------------------------------------------------------------
+
+(document
+  (bullet_list
+    (list_item
+      (body
+        (paragraph
+          (substitution_reference
+            (name))))))
+  (field_list
+    (field
+      (field_name)
+      (field_body
+        (paragraph
+          (substitution_reference
+            (name)))))))
+
+================================================================================
+Inline target at the start of a nested body
+================================================================================
+
+- _`target` text
+
+--------------------------------------------------------------------------------
+
+(document
+  (bullet_list
+    (list_item
+      (body
+        (paragraph
+          (inline_target
+            (name)))))))
+
+================================================================================
 A backslash is a regular character in a literal
 ================================================================================
 
