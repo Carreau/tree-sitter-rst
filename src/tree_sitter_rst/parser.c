@@ -1051,11 +1051,17 @@ static bool parse_inner_literal_block_mark(RSTScanner* scanner)
   scanner->advance(scanner);
 
   // Make sure there is blank line
-  while (!is_newline(scanner->lookahead)) {
-    if (!is_space(scanner->lookahead)) {
-      return literal_block_mark_as_text(scanner);
+  int next_indent = get_indent_level(scanner);
+  if (!is_newline(scanner->lookahead) && scanner->lookahead != CHAR_EOF) {
+    if (next_indent > scanner->back(scanner)) {
+      // Indented text right under ``::`` with no blank line in between:
+      // docutils reports "Unexpected indentation". Leave it to the internal
+      // lexer, which yields an ERROR node, rather than silently folding the
+      // indented line into the paragraph.
+      return false;
     }
-    scanner->advance(scanner);
+    // ``text::`` followed by the paragraph's next line.
+    return literal_block_mark_as_text(scanner);
   }
   scanner->advance(scanner);
 
