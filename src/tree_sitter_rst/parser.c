@@ -1903,6 +1903,10 @@ static bool parse_reference_bare_name(RSTScanner* scanner)
     if (scanner->lookahead == CHAR_EOF) {
       break;
     }
+    if (internal_symbol && is_internal_reference_char(scanner->lookahead)
+        && scanner->previous == '_' && scanner->lookahead != '_') {
+      break; // ``name_:`` -- keep the end marked before the ``_``.
+    }
     if (is_start_char(scanner->lookahead) && !is_word) {
       is_word = true;
       // If this isn't a reference, the text ends here, so that the next scan
@@ -1986,6 +1990,10 @@ static bool parse_inner_reference(RSTScanner* scanner)
       || is_internal_reference_char(scanner->lookahead)) {
     if (scanner->lookahead == CHAR_EOF) {
       break;
+    }
+    if (internal_symbol && is_internal_reference_char(scanner->lookahead)
+        && scanner->previous == '_' && scanner->lookahead != '_') {
+      break; // ``name_:`` -- keep the end marked before the ``_``.
     }
     if (is_start_char(scanner->lookahead) && !is_word) {
       is_word = true;
