@@ -137,33 +137,45 @@ static void rst_scanner_deserialize(RSTScanner* scanner, const char* buffer, uns
   }
 }
 
-/// Zero-width lookahead: from the position right after a classifier
-/// separator ( ``term : classifier``), peek to the end of the current line,
-/// skip blank lines, and require the next non-blank line to be indented
-/// strictly deeper than the current scope. Without this guard the JS-level
-/// ``<ws>:<ws>`` classifier token fires in any context where the GLR parser
-/// is exploring a definition-list term -- including bullet items, paragraphs,
-/// and footnote bodies.
-static bool rst_scanner_check_classifier_indent(RSTScanner* scanner)
+/// Definition-list classifier separator: `` : `` after a term, accepted only
+/// when whitespace follows the colon, something follows on the line, and the
+/// next non-blank line is indented strictly deeper than the current scope --
+/// i.e. the line really is a term with a definition under it. Otherwise the
+/// span is what docutils reads it as: trailing whitespace before the end of
+/// the line, or a colon that is ordinary paragraph text.
+static bool rst_scanner_parse_classifier_separator(RSTScanner* scanner)
 {
   TSLexer* lexer = scanner->lexer;
-  // Invariant: indent_stack values represent column offsets, so they are
-  // always non-negative; back() returns 0 on an empty stack, which matches
-  // a top-level (column 0) scope. Assert this so a future refactor that
-  // pushes a sentinel/negative value would fail loudly in debug builds.
+  assert(is_inline_space(scanner->lookahead));
   assert(scanner->back(scanner) >= 0);
-  // mark_end at the current position so we emit a zero-width token.
+  // Zero-width end at the start of the whitespace, as parse_indent marks it.
   lexer->mark_end(lexer);
-  advance_to_next_line(scanner);
-  int indent = skip_blank_lines_get_indent(scanner);
-  if (scanner->lookahead == CHAR_EOF) {
+  consume_inline_whitespace(scanner);
+  if (is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF) {
+    return parse_indent_marked(scanner);
+  }
+  if (scanner->lookahead != ':') {
+    // Mid-line whitespace: an extra for the internal lexer.
     return false;
   }
-  if (indent <= scanner->back(scanner)) {
-    return false;
+  scanner->advance(scanner);
+  lexer->mark_end(lexer);
+  bool is_separator = false;
+  if (is_inline_space(scanner->lookahead)) {
+    consume_inline_whitespace(scanner);
+    if (!is_newline(scanner->lookahead)) {
+      advance_to_next_line(scanner);
+      int indent = skip_blank_lines_get_indent(scanner);
+      is_separator = scanner->lookahead != CHAR_EOF && indent > scanner->back(scanner);
+    }
   }
-  lexer->result_symbol = T_CLASSIFIER_INDENT_CHECK;
-  return true;
+  if (is_separator) {
+    lexer->result_symbol = T_CLASSIFIER_SEPARATOR;
+    return true;
+  }
+  // `` : `` is plain text here; a lone ``:`` text token is what the old
+  // grammar's fallback produced too.
+  return false;
 }
 
 static bool rst_scanner_scan(RSTScanner* scanner)
@@ -172,12 +184,12 @@ static bool rst_scanner_scan(RSTScanner* scanner)
   const bool* valid_symbols = scanner->valid_symbols;
   int32_t current = lexer->lookahead;
 
-  // Zero-width guard: when the parser is poised right after a classifier
-  // separator, accept the token only if a deeper-indented continuation
-  // follows on a later line.
-  if (valid_symbols[T_CLASSIFIER_INDENT_CHECK]
-      && !valid_symbols[T_INVALID_TOKEN]) {
-    return rst_scanner_check_classifier_indent(scanner);
+  // Wherever a definition-list term is still possible (the first line of
+  // any paragraph or list item), whitespace may start a classifier
+  // separator.
+  if (valid_symbols[T_CLASSIFIER_SEPARATOR] && !valid_symbols[T_INVALID_TOKEN]
+      && is_inline_space(current)) {
+    return rst_scanner_parse_classifier_separator(scanner);
   }
 
   // If all valid symbols are true, tree-sitter is in correction mode,

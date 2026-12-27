@@ -17,6 +17,7 @@ static const unsigned IM_CITATION_REFERENCE = 1u << 8u;
 static const unsigned IM_REFERENCE = 1u << 9u;
 
 static bool parse_indent(RSTScanner* scanner);
+static bool parse_indent_marked(RSTScanner* scanner);
 static bool parse_overline(RSTScanner* scanner);
 static bool parse_underline(RSTScanner* scanner);
 static bool fallback_adornment(RSTScanner* scanner, int32_t adornment, int adornment_length);

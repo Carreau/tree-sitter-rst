@@ -7,10 +7,16 @@
 
 static bool parse_indent(RSTScanner* scanner)
 {
+  scanner->lexer->mark_end(scanner->lexer);
+  return parse_indent_marked(scanner);
+}
+
+/// ``parse_indent`` for a caller that already marked the (zero-width) token
+/// end at the start of the whitespace run and may have consumed part of it.
+static bool parse_indent_marked(RSTScanner* scanner)
+{
   const bool* valid_symbols = scanner->valid_symbols;
   TSLexer* lexer = scanner->lexer;
-
-  lexer->mark_end(lexer);
 
   int indent = 0;
   int newlines = 0;
@@ -1002,17 +1008,36 @@ static bool parse_literal_block_mark(RSTScanner* scanner)
   return parse_inner_literal_block_mark(scanner);
 }
 
+/// A ``::`` that ends a paragraph line but has no literal block after it
+/// (docutils: "Literal block expected; none found") stays in the paragraph
+/// as text. The token end was already marked right after the ``::``.
+/// Returning false here instead would hand the span to the internal lexer,
+/// whose merged lex states can match the directive ``::`` token and turn
+/// the whole paragraph into an ERROR.
+static bool literal_block_mark_as_text(RSTScanner* scanner)
+{
+  if (!scanner->valid_symbols[T_TEXT]) {
+    return false;
+  }
+  scanner->lexer->result_symbol = T_TEXT;
+  return true;
+}
+
 static bool parse_inner_literal_block_mark(RSTScanner* scanner)
 {
   const bool* valid_symbols = scanner->valid_symbols;
   TSLexer* lexer = scanner->lexer;
 
-  if (!is_space(scanner->lookahead)
-      || !(valid_symbols[T_LITERAL_INDENTED_BLOCK_MARK] || valid_symbols[T_LITERAL_QUOTED_BLOCK_MARK])) {
+  if (!(valid_symbols[T_LITERAL_INDENTED_BLOCK_MARK] || valid_symbols[T_LITERAL_QUOTED_BLOCK_MARK])) {
     return false;
   }
 
   lexer->mark_end(lexer);
+
+  if (!is_space(scanner->lookahead)) {
+    // ``::`` inside a word (``module.py::Class``).
+    return literal_block_mark_as_text(scanner);
+  }
 
   consume_inline_whitespace(scanner);
 
@@ -1025,7 +1050,7 @@ static bool parse_inner_literal_block_mark(RSTScanner* scanner)
   // Make sure there is blank line
   while (!is_newline(scanner->lookahead)) {
     if (!is_space(scanner->lookahead)) {
-      return false;
+      return literal_block_mark_as_text(scanner);
     }
     scanner->advance(scanner);
   }
@@ -1051,7 +1076,7 @@ static bool parse_inner_literal_block_mark(RSTScanner* scanner)
   } else if (indent == scanner->back(scanner) && is_adornment_char(scanner->lookahead)) {
     lexer->result_symbol = T_LITERAL_QUOTED_BLOCK_MARK;
   } else {
-    return false;
+    return literal_block_mark_as_text(scanner);
   }
   if (!valid_symbols[lexer->result_symbol]) {
     return false;
