@@ -277,10 +277,10 @@ static bool try_simple_table_after_run(RSTScanner* scanner, uint32_t start_col)
     return false;
   }
 
+  lexer->mark_end(lexer);
   if (is_newline(scanner->lookahead)) {
     scanner->advance(scanner);
   }
-  lexer->mark_end(lexer);
 
   return finish_table_after_first_border(
       scanner, /* is_grid */ false, start_col);
