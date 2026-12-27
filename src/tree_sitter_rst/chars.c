@@ -106,6 +106,12 @@ static bool is_adornment_char(int32_t c)
 
 static bool is_delim_char(int32_t c)
 {
+  // Fast path: the tables are long, and this runs several times per character.
+  // The ASCII chars here, in is_start_char and in is_end_char are the ones
+  // from punctuation_chars.h.
+  if (c < 0x80) {
+    return c == '\\' || c == '-' || c == '/' || c == ':';
+  }
   int length = sizeof(delim_chars) / sizeof(int32_t);
   for (int i = 0; i < length; i++) {
     if (c == delim_chars[i]) {
@@ -126,6 +132,19 @@ static bool is_delim_char(int32_t c)
 /// Some tokens can start after non-whitespace chars.
 static bool is_start_char(int32_t c)
 {
+  if (c < 0x80) {
+    switch (c) {
+      case '"':
+      case '\'':
+      case '(':
+      case '<':
+      case '[':
+      case '{':
+        return true;
+      default:
+        return is_delim_char(c);
+    }
+  }
   int length = sizeof(start_chars) / sizeof(int32_t);
   for (int i = 0; i < length; i++) {
     if (c == start_chars[i]) {
@@ -140,6 +159,24 @@ static bool is_start_char(int32_t c)
 /// Some tokens can end after non-whitespace chars.
 static bool is_end_char(int32_t c)
 {
+  if (c < 0x80) {
+    switch (c) {
+      case '.':
+      case ',':
+      case ';':
+      case '!':
+      case '?':
+      case '"':
+      case '\'':
+      case ')':
+      case '>':
+      case ']':
+      case '}':
+        return true;
+      default:
+        return is_delim_char(c);
+    }
+  }
   int length = sizeof(end_chars) / sizeof(int32_t);
   for (int i = 0; i < length; i++) {
     if (c == end_chars[i]) {
