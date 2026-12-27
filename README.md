@@ -38,6 +38,8 @@ Check the playground at <https://stsewd.dev/tree-sitter-rst/>.
   except for the expanded form of literal blocks.
 - In rst directives only have "body" node,
   here the body is parsed as arguments/options/content.
+- Bodies (list items, block quotes, definitions, etc.) can be nested up to 99 levels,
+  anything deeper than that is an `ERROR` node.
 
 ## Design decisions
 

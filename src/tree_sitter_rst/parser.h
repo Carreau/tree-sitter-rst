@@ -16,6 +16,7 @@ static const unsigned IM_FOOTNOTE_REFERENCE = 1u << 7u;
 static const unsigned IM_CITATION_REFERENCE = 1u << 8u;
 static const unsigned IM_REFERENCE = 1u << 9u;
 
+static bool push_indent(RSTScanner* scanner, int indent, enum TokenType token_type);
 static bool parse_indent(RSTScanner* scanner);
 static bool parse_indent_marked(RSTScanner* scanner);
 static bool parse_overline(RSTScanner* scanner);
