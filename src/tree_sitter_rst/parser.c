@@ -1361,8 +1361,16 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
         // T_REFERENCE_OPEN_BACKTICK so the name / URI / end mark can be
         // separated by subsequent scanner calls.
         if (scanner->lookahead == '_' && valid_symbols[T_REFERENCE_OPEN_BACKTICK]) {
-          lexer->result_symbol = T_REFERENCE_OPEN_BACKTICK;
-          return true;
+          scanner->advance(scanner);
+          if (scanner->lookahead == '_') {
+            scanner->advance(scanner);
+          }
+          if (is_space(scanner->lookahead) || is_end_char(scanner->lookahead)) {
+            lexer->result_symbol = T_REFERENCE_OPEN_BACKTICK;
+            return true;
+          }
+          consumed_chars++;
+          continue;
         }
         if (is_space(scanner->lookahead) || is_end_char(scanner->lookahead)) {
           // The role, if any, follows the text (`text`:role:).
