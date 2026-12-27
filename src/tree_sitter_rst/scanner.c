@@ -139,7 +139,7 @@ static void rst_scanner_deserialize(RSTScanner* scanner, const char* buffer, uns
 
 /// Definition-list classifier separator: `` : `` after a term, accepted only
 /// when whitespace follows the colon, something follows on the line, and the
-/// next non-blank line is indented strictly deeper than the current scope --
+/// next line is indented strictly deeper than the current scope --
 /// i.e. the line really is a term with a definition under it. Otherwise the
 /// span is what docutils reads it as: trailing whitespace before the end of
 /// the line, or a colon that is ordinary paragraph text.
@@ -165,8 +165,12 @@ static bool rst_scanner_parse_classifier_separator(RSTScanner* scanner)
     consume_inline_whitespace(scanner);
     if (!is_newline(scanner->lookahead)) {
       advance_to_next_line(scanner);
-      int indent = skip_blank_lines_get_indent(scanner);
-      is_separator = scanner->lookahead != CHAR_EOF && indent > scanner->back(scanner);
+      // A definition starts right after its term. Where only another
+      // definition-list item is possible (T_NEWLINE isn't valid), a blank
+      // line is still allowed, or the classifier would be lost.
+      int indent = scanner->valid_symbols[T_NEWLINE] ? get_indent_level(scanner)
+                                                     : skip_blank_lines_get_indent(scanner);
+      is_separator = !is_newline(scanner->lookahead) && indent > scanner->back(scanner);
     }
   }
   if (is_separator) {
