@@ -1298,8 +1298,8 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
       }
     }
 
-    // Skip escaped chars
-    if (scanner->lookahead == '\\') {
+    // Skip escaped chars, literals don't have them
+    if (scanner->lookahead == '\\' && !(type & IM_LITERAL)) {
       is_escaped = true;
       scanner->advance(scanner);
       if (is_newline(scanner->lookahead)) {
