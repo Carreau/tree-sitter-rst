@@ -1026,7 +1026,12 @@ static bool parse_literal_block_mark(RSTScanner* scanner)
     return false;
   }
 
+  scanner->lexer->mark_end(scanner->lexer);
   scanner->advance(scanner);
+  if (scanner->lookahead == ':') {
+    // More than two colons: only the last two can be the mark.
+    return parse_text(scanner, false);
+  }
 
   return parse_inner_literal_block_mark(scanner);
 }

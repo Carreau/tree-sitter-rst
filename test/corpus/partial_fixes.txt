@@ -413,3 +413,23 @@ t : ndarray
       (classifier)
       (definition
         (paragraph)))))
+
+================================================================================
+Three or more colons before a literal block
+================================================================================
+
+Three:::
+
+  code
+
+Spaced :::
+
+  code
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (literal_block))
+  (paragraph
+    (literal_block)))
