@@ -18,6 +18,11 @@ static bool parse_indent_marked(RSTScanner* scanner)
   const bool* valid_symbols = scanner->valid_symbols;
   TSLexer* lexer = scanner->lexer;
 
+  // Where only T_INDENT is possible, let the internal lexer take the newlines
+  // one by one: scanning the whole blank run from each of them is quadratic.
+  bool needs_newlines = valid_symbols[T_DEDENT] || valid_symbols[T_BLANKLINE]
+      || valid_symbols[T_NEWLINE] || valid_symbols[T_NEWLINE_INDENT];
+
   int indent = 0;
   int newlines = 0;
   while (true) {
@@ -34,6 +39,9 @@ static bool parse_indent_marked(RSTScanner* scanner)
       break;
     } else if (scanner->lookahead == CHAR_NEWLINE
         || scanner->lookahead == CHAR_CARRIAGE_RETURN) {
+      if (!needs_newlines) {
+        return false;
+      }
       // A lone \r is a line terminator too; the \n of a \r\n pair is
       // swallowed by skip(), so it is never double-counted here.
       newlines++;
