@@ -293,6 +293,15 @@ static bool fallback_adornment(RSTScanner* scanner, int32_t adornment, int adorn
   const bool* valid_symbols = scanner->valid_symbols;
   TSLexer* lexer = scanner->lexer;
 
+  // ``\`` is an adornment char too, but a single one escapes the next char.
+  if (adornment == '\\' && adornment_length == 1 && valid_symbols[T_ESCAPE_SEQUENCE]
+      && !is_newline(scanner->lookahead)) {
+    scanner->advance(scanner);
+    lexer->mark_end(lexer);
+    lexer->result_symbol = T_ESCAPE_SEQUENCE;
+    return true;
+  }
+
   if (adornment_length == 1) {
     if (is_space(scanner->lookahead)) {
       if (is_char_bullet(adornment) && valid_symbols[T_CHAR_BULLET]) {
