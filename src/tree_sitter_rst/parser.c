@@ -217,8 +217,7 @@ static bool parse_underline(RSTScanner* scanner)
   TSLexer* lexer = scanner->lexer;
   int32_t adornment = scanner->lookahead;
 
-  if (!is_adornment_char(scanner->lookahead)
-      || (!valid_symbols[T_UNDERLINE] && !valid_symbols[T_TRANSITION])) {
+  if (!is_adornment_char(scanner->lookahead) || !valid_symbols[T_UNDERLINE]) {
     return false;
   }
 
@@ -241,27 +240,13 @@ static bool parse_underline(RSTScanner* scanner)
     underline_length++;
   }
 
-  // Mark the transition token
+  // Mark the underline token
   lexer->mark_end(lexer);
 
   consume_inline_whitespace(scanner);
 
   if (!is_newline(scanner->lookahead)) {
     return parse_text(scanner, false);
-  }
-
-  // ``::`` on its own line is the literal-block marker, not a section
-  // underline. The spec requires the underline to be at least as long as
-  // the title text, and a two-character ``::`` is much more often a literal
-  // block marker than a one- or two-letter title's adornment. Hand the token
-  // off to ``parse_inner_literal_block_mark`` if the parser is willing to
-  // accept it. Without this check ``parse_underline`` greedily consumes the
-  // ``::`` and the indented block that follows is parsed as a block_quote
-  // (#27).
-  // Transitions need to be at least 4 chars long
-  if (underline_length >= 4 && valid_symbols[T_TRANSITION]) {
-    lexer->result_symbol = T_TRANSITION;
-    return true;
   }
 
   // ``::`` on its own line is the literal-block marker, not a section
@@ -277,12 +262,8 @@ static bool parse_underline(RSTScanner* scanner)
     return false;
   }
 
-  if (underline_length >= 1 && valid_symbols[T_UNDERLINE]) {
-    lexer->result_symbol = T_UNDERLINE;
-    return true;
-  }
-
-  return parse_text(scanner, false);
+  lexer->result_symbol = T_UNDERLINE;
+  return true;
 }
 
 /// If the adnorment is not valid, try to parse a different token.
@@ -321,13 +302,6 @@ static bool fallback_adornment(RSTScanner* scanner, int32_t adornment, int adorn
       }
       if (adornment == ':' && (valid_symbols[T_ROLE_NAME_PREFIX] || valid_symbols[T_ROLE_NAME_SUFFIX])) {
         bool ok = parse_inner_role(scanner);
-        if (ok) {
-          return true;
-        }
-        return parse_text(scanner, false);
-      }
-      if (adornment == ':' && valid_symbols[T_FIELD_MARK]) {
-        bool ok = parse_inner_field_mark(scanner);
         if (ok) {
           return true;
         }
@@ -488,7 +462,7 @@ static bool parse_inner_numeric_bullet(RSTScanner* scanner, bool parenthesized)
       return parse_inner_standalone_hyperlink(scanner);
     }
     if (is_alphanumeric(scanner->lookahead) && valid_symbols[T_REFERENCE_BARE_NAME]) {
-      return parse_reference(scanner);
+      return parse_reference_bare_name(scanner);
     }
     if (is_internal_reference_char(scanner->lookahead) && valid_symbols[T_REFERENCE_BARE_NAME]) {
       lexer->mark_end(lexer);
@@ -709,38 +683,6 @@ static int field_body_indent(RSTScanner* scanner, int indent, bool empty_marker,
     return indent;
   }
   return back + 1;
-}
-
-static bool parse_field_mark_end(RSTScanner* scanner)
-{
-  const bool* valid_symbols = scanner->valid_symbols;
-  TSLexer* lexer = scanner->lexer;
-
-  if (scanner->lookahead != ':' || !valid_symbols[T_FIELD_MARK_END]) {
-    return false;
-  }
-
-  scanner->advance(scanner);
-  lexer->mark_end(lexer);
-
-  if (is_space(scanner->lookahead)) {
-    // A marker with no value on its own line ends in a newline (or EOF).
-    bool empty_marker = is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF;
-    // Consume all whitespaces.
-    get_indent_level(scanner);
-    advance_to_next_line(scanner);
-
-    // The first non-empty line after the field name marker determines the
-    // indentation of the field body. Whether that line is separated from the
-    // marker by a blank line matters for directive options (see helper).
-    bool immediate_blank = is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF;
-    int indent = skip_blank_lines_get_indent(scanner);
-
-    indent = field_body_indent(scanner, indent, empty_marker, immediate_blank);
-    return push_indent(scanner, indent, T_FIELD_MARK_END);
-  }
-
-  return parse_text(scanner, false);
 }
 
 static bool parse_label(RSTScanner* scanner)
@@ -1368,7 +1310,6 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
       scanner->advance(scanner);
 
       bool is_valid = true;
-      bool advance = false;
 
       if ((type & IM_STRONG) && scanner->previous == '*' && scanner->lookahead == '*') {
         lexer->result_symbol = T_STRONG;
@@ -1413,11 +1354,6 @@ static bool parse_inner_inline_markup(RSTScanner* scanner, unsigned type)
         is_valid = false;
       } else {
         is_valid = false;
-      }
-
-      if (advance) {
-        scanner->advance(scanner);
-        consumed_chars++;
       }
 
       // The next char should be a whitespace or an end char
@@ -1791,9 +1727,6 @@ static bool parse_label_open_inner(RSTScanner* scanner)
     return parse_text(scanner, false);
   }
   // Verify the closing ']_'.
-  if (scanner->lookahead != ']') {
-    return parse_text(scanner, false);
-  }
   scanner->advance(scanner); // past ']'
   if (scanner->lookahead != '_') {
     return parse_text(scanner, false);
@@ -1930,54 +1863,7 @@ static bool parse_reference_bare_name(RSTScanner* scanner)
   }
 
   scanner->advance(scanner); // consume first alphanumeric char
-  bool internal_symbol = is_internal_reference_char(scanner->previous);
-  bool is_word = false;
-
-  while ((!is_space(scanner->lookahead) && !is_end_char(scanner->lookahead))
-      || is_internal_reference_char(scanner->lookahead)) {
-    if (scanner->lookahead == CHAR_EOF) {
-      break;
-    }
-    if (internal_symbol && is_internal_reference_char(scanner->lookahead)
-        && scanner->previous == '_' && scanner->lookahead != '_') {
-      break; // ``name_:`` -- keep the end marked before the ``_``.
-    }
-    if (is_start_char(scanner->lookahead) && !is_word) {
-      is_word = true;
-      // If this isn't a reference, the text ends here, so that the next scan
-      // starts at this char (e.g. the ``::`` in ``Example 1::``).
-      lexer->mark_end(lexer);
-    }
-    if (is_internal_reference_char(scanner->lookahead)) {
-      if (internal_symbol) {
-        break; // two consecutive internal chars
-      }
-      internal_symbol = true;
-      if (scanner->lookahead == '_') {
-        // This '_' could be the trailing mark; record the name boundary.
-        lexer->mark_end(lexer);
-      }
-    } else {
-      internal_symbol = false;
-    }
-    scanner->advance(scanner);
-  }
-
-  // Handle anonymous references: two consecutive '_' exit the loop above via
-  // the "two consecutive internal chars" break.  Advance past the second '_'.
-  if (scanner->lookahead == '_' && scanner->previous == '_') {
-    scanner->advance(scanner);
-  }
-
-  // Must end with '_' followed by whitespace or end punctuation.
-  if (scanner->previous != '_'
-      || (!is_space(scanner->lookahead) && !is_end_char(scanner->lookahead))) {
-    return parse_text(scanner, !is_word);
-  }
-
-  // mark_end was set just before the trailing '_' (or the first '_' of '__').
-  lexer->result_symbol = T_REFERENCE_BARE_NAME;
-  return true;
+  return parse_inner_reference(scanner);
 }
 
 // Emits T_REFERENCE_BARE_MARK: '_' or '__'.
@@ -2001,24 +1887,13 @@ static bool parse_reference_bare_mark(RSTScanner* scanner)
   return false;
 }
 
-// parse_reference is kept as a thin dispatcher used by parse_inner_numeric_bullet
-// and parse_inner_standalone_hyperlink.  When T_REFERENCE_BARE_NAME is in
-// valid_symbols the grammar is already on the bare-reference path; when it is
-// not, fall back to text so the caller can degrade gracefully.
-static bool parse_reference(RSTScanner* scanner)
-{
-  return parse_reference_bare_name(scanner);
-}
-
-// parse_inner_reference is still called by parse_inner_standalone_hyperlink
-// after the scheme has been consumed.  It replaces the old monolithic path with
-// the new bare-name scan.
+// Scans the rest of a bare reference name. The caller has already advanced at
+// least one char of it. Also used for words that started as something else,
+// like a hyperlink scheme or an enumerator.
 static bool parse_inner_reference(RSTScanner* scanner)
 {
   TSLexer* lexer = scanner->lexer;
 
-  // The caller has already advanced one char; replicate the internal-symbol
-  // state as the old function did.
   bool internal_symbol = is_internal_reference_char(scanner->previous);
   bool is_word = false;
   while ((!is_space(scanner->lookahead) && !is_end_char(scanner->lookahead))
@@ -2032,14 +1907,17 @@ static bool parse_inner_reference(RSTScanner* scanner)
     }
     if (is_start_char(scanner->lookahead) && !is_word) {
       is_word = true;
+      // If this isn't a reference, the text ends here, so that the next scan
+      // starts at this char (e.g. the ``::`` in ``Example 1::``).
       lexer->mark_end(lexer);
     }
     if (is_internal_reference_char(scanner->lookahead)) {
       if (internal_symbol) {
-        break;
+        break; // two consecutive internal chars
       }
       internal_symbol = true;
       if (scanner->lookahead == '_') {
+        // This '_' could be the trailing mark; record the name boundary.
         lexer->mark_end(lexer);
       }
     } else {
