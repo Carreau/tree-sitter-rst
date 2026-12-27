@@ -635,6 +635,10 @@ static bool parse_inner_field_mark(RSTScanner* scanner)
     return false;
   }
 
+  if (scanner->lookahead == ':' && scanner->advanced_chars == 1) {
+    return false; // ``::`` isn't an empty field name.
+  }
+
   bool is_escaped = false;
   while (!is_newline(scanner->lookahead)) {
     // A backslash escapes the following character, so an escaped colon
@@ -642,6 +646,9 @@ static bool parse_inner_field_mark(RSTScanner* scanner)
     if (scanner->lookahead == '\\') {
       scanner->advance(scanner);
       is_escaped = true;
+      if (is_newline(scanner->lookahead)) {
+        return false; // The name can't continue on the next line.
+      }
     } else {
       is_escaped = false;
     }
@@ -650,6 +657,9 @@ static bool parse_inner_field_mark(RSTScanner* scanner)
       scanner->advance(scanner);
       if (is_space(scanner->lookahead)) {
         break;
+      }
+      if (scanner->lookahead == '`') {
+        return false; // An interpreted text with a role.
       }
     }
 
