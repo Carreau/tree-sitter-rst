@@ -87,6 +87,7 @@ Use \`x\` and `real` here.
     (escape_sequence [56..58])
     (interpreted_text [63..69]))
   (paragraph [77..105]
+    (escape_sequence [77..79])
     (escape_sequence [91..93])
     (interpreted_text [98..104])))
 

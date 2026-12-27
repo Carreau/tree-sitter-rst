@@ -708,6 +708,7 @@ Use \`x\` and `real` here.
     (interpreted_text))
   (paragraph
     (escape_sequence)
+    (escape_sequence)
     (interpreted_text)))
 
 =========================
