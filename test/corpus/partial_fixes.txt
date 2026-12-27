@@ -669,3 +669,17 @@ Option without a value before content that starts with a deeper block
         (field
           (field_name)))
       (content))))
+
+================================================================================
+Indented text right under :: with no blank line is an error
+================================================================================
+
+Some text.
+Examples::
+    get_args(x)
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (ERROR)))
