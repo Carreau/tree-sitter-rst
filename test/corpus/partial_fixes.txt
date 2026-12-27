@@ -610,3 +610,24 @@ Escaped bar in a substitution definition
       (type)
       (body
         (arguments)))))
+
+================================================================================
+Option without a value before content that starts with a deeper block
+================================================================================
+
+.. figure::
+   :nowrap:
+
+      deep
+   content
+
+--------------------------------------------------------------------------------
+
+(document
+  (directive
+    (type)
+    (body
+      (options
+        (field
+          (field_name)))
+      (content))))
