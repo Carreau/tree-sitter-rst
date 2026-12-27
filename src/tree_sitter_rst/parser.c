@@ -1016,6 +1016,15 @@ static bool parse_substitution_mark(RSTScanner* scanner)
         }
         return false;
       }
+      // A backslash escapes the following character, so an escaped '|' is
+      // part of the name.
+      if (scanner->lookahead == '\\') {
+        scanner->advance(scanner);
+        consumed++;
+        if (is_newline(scanner->lookahead)) {
+          return false;
+        }
+      }
       scanner->advance(scanner);
       consumed++;
     }
