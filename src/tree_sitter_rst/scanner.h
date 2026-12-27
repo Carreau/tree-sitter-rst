@@ -1,6 +1,8 @@
 #ifndef TREE_SITTER_RST_SCANNER_H
 #define TREE_SITTER_RST_SCANNER_H
 
+// Maximum number of nested bodies (list items, block quotes, definitions...).
+// Anything nested deeper than this is reported as an ERROR on purpose.
 #define RST_SCANNER_STACK_MAX_CAPACITY 99
 
 #include <tree_sitter/parser.h>

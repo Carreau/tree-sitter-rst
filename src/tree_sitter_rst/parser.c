@@ -5,6 +5,28 @@
 #include "tokens.h"
 #include <stdio.h>
 
+/// Emit ``token_type`` and open a body at the given indentation.
+///
+/// Past RST_SCANNER_STACK_MAX_CAPACITY nested bodies this emits a token that
+/// no rule accepts, so the parser reports an ERROR there. Emitting
+/// ``token_type`` without pushing isn't an option: the indentation would still
+/// look new to the next scan, and zero-width tokens would repeat forever.
+static bool push_indent(RSTScanner* scanner, int indent, enum TokenType token_type)
+{
+  TSLexer* lexer = scanner->lexer;
+  if (scanner->length >= RST_SCANNER_STACK_MAX_CAPACITY) {
+    if (token_type == T_INDENT || token_type == T_NEWLINE_INDENT) {
+      // These are zero-width, move past the whitespace to make progress.
+      lexer->mark_end(lexer);
+    }
+    lexer->result_symbol = T_INVALID_TOKEN;
+    return true;
+  }
+  scanner->push(scanner, indent);
+  lexer->result_symbol = token_type;
+  return true;
+}
+
 static bool parse_indent(RSTScanner* scanner)
 {
   scanner->lexer->mark_end(scanner->lexer);
@@ -57,9 +79,7 @@ static bool parse_indent_marked(RSTScanner* scanner)
   // indented content. With blank lines, T_BLANKLINE must be emitted first.
   if (indent > current_indent && valid_symbols[T_INDENT]
       && (newlines == 0 || !valid_symbols[T_BLANKLINE])) {
-    scanner->push(scanner, indent);
-    lexer->result_symbol = T_INDENT;
-    return true;
+    return push_indent(scanner, indent, T_INDENT);
   }
   if (newlines) {
     if (indent < current_indent && valid_symbols[T_DEDENT]) {
@@ -76,9 +96,7 @@ static bool parse_indent_marked(RSTScanner* scanner)
     }
 
     if (newlines == 1 && valid_symbols[T_NEWLINE_INDENT] && indent > current_indent) {
-      scanner->push(scanner, indent);
-      lexer->result_symbol = T_NEWLINE_INDENT;
-      return true;
+      return push_indent(scanner, indent, T_NEWLINE_INDENT);
     }
 
     if (valid_symbols[T_NEWLINE]) {
@@ -580,8 +598,7 @@ static bool parse_inner_list_element(RSTScanner* scanner, int consumed_chars, en
       }
     }
 
-    scanner->push(scanner, indent);
-    return true;
+    return push_indent(scanner, indent, token_type);
   }
 
   return false;
@@ -701,10 +718,8 @@ static bool parse_field_mark_end(RSTScanner* scanner)
     bool immediate_blank = is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF;
     int indent = skip_blank_lines_get_indent(scanner);
 
-    scanner->push(scanner, field_body_indent(scanner, indent, empty_marker, immediate_blank));
-
-    lexer->result_symbol = T_FIELD_MARK_END;
-    return true;
+    indent = field_body_indent(scanner, indent, empty_marker, immediate_blank);
+    return push_indent(scanner, indent, T_FIELD_MARK_END);
   }
 
   return parse_text(scanner, false);
@@ -1079,17 +1094,16 @@ static bool parse_inner_literal_block_mark(RSTScanner* scanner)
   // Literal blocks need to be indented, and quoted literal blocks
   // need to start with an adornment at the same indentation level.
   if (indent > scanner->back(scanner)) {
-    scanner->push(scanner, scanner->back(scanner) + 1);
-    lexer->result_symbol = T_LITERAL_INDENTED_BLOCK_MARK;
-  } else if (indent == scanner->back(scanner) && is_adornment_char(scanner->lookahead)) {
+    if (!valid_symbols[T_LITERAL_INDENTED_BLOCK_MARK]) {
+      return false;
+    }
+    return push_indent(scanner, scanner->back(scanner) + 1, T_LITERAL_INDENTED_BLOCK_MARK);
+  }
+  if (indent == scanner->back(scanner) && is_adornment_char(scanner->lookahead)) {
     lexer->result_symbol = T_LITERAL_QUOTED_BLOCK_MARK;
-  } else {
-    return literal_block_mark_as_text(scanner);
+    return valid_symbols[T_LITERAL_QUOTED_BLOCK_MARK];
   }
-  if (!valid_symbols[lexer->result_symbol]) {
-    return false;
-  }
-  return true;
+  return literal_block_mark_as_text(scanner);
 }
 
 static bool parse_quoted_literal_block(RSTScanner* scanner)
@@ -2267,10 +2281,8 @@ static bool parse_role(RSTScanner* scanner)
     bool immediate_blank = is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF;
     int indent = skip_blank_lines_get_indent(scanner);
 
-    scanner->push(scanner, field_body_indent(scanner, indent, empty_marker, immediate_blank));
-
-    lexer->result_symbol = T_FIELD_MARK_END;
-    return true;
+    indent = field_body_indent(scanner, indent, empty_marker, immediate_blank);
+    return push_indent(scanner, indent, T_FIELD_MARK_END);
   }
 
   if (is_alphanumeric(scanner->lookahead)) {
