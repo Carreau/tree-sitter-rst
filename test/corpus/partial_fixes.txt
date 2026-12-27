@@ -490,6 +490,32 @@ Inline target at the start of a nested body
             (name)))))))
 
 ================================================================================
+Reference followed by punctuation that can be part of a name
+================================================================================
+
+class_: The class.
+
+See class_: the class.
+
+name_::
+
+  code
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (reference
+      (name)))
+  (paragraph
+    (reference
+      (name)))
+  (paragraph
+    (reference
+      (name))
+    (literal_block)))
+
+================================================================================
 A backslash is a regular character in a literal
 ================================================================================
 
