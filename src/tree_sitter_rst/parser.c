@@ -481,12 +481,11 @@ static bool parse_inner_numeric_bullet(RSTScanner* scanner, bool parenthesized)
     if (is_alphanumeric(scanner->lookahead) && valid_symbols[T_REFERENCE_BARE_NAME]) {
       return parse_reference(scanner);
     }
-    if (valid_symbols[T_TEXT]) {
+    if (is_internal_reference_char(scanner->lookahead) && valid_symbols[T_REFERENCE_BARE_NAME]) {
       lexer->mark_end(lexer);
-      lexer->result_symbol = T_TEXT;
-      return true;
+      return parse_inner_reference(scanner);
     }
-    return false;
+    return parse_text(scanner, true);
   }
   return parse_text(scanner, true);
 }
