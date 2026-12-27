@@ -29,7 +29,6 @@ static bool parse_inner_numeric_bullet(RSTScanner* scanner, bool parenthesized);
 static bool parse_explict_markup_start(RSTScanner* scanner);
 static bool parse_inner_list_element(RSTScanner* scanner, int consumed_chars, enum TokenType token_type);
 static bool parse_field_mark(RSTScanner* scanner);
-static bool parse_field_mark_end(RSTScanner* scanner);
 static bool parse_inner_field_mark(RSTScanner* scanner);
 
 static bool parse_literal_block_mark(RSTScanner* scanner);
@@ -71,7 +70,6 @@ static bool parse_reference_label_close(RSTScanner* scanner);
 static bool parse_reference_bare_name(RSTScanner* scanner);
 static bool parse_reference_bare_mark(RSTScanner* scanner);
 
-static bool parse_reference(RSTScanner* scanner);
 static bool parse_inner_reference(RSTScanner* scanner);
 static bool parse_reference_name(RSTScanner* scanner);
 static bool parse_embedded_uri(RSTScanner* scanner);

@@ -226,8 +226,7 @@ static bool rst_scanner_scan(RSTScanner* scanner)
     return parse_table_dispatch(scanner);
   }
 
-  if (is_adornment_char(current)
-      && (valid_symbols[T_UNDERLINE] || valid_symbols[T_TRANSITION])) {
+  if (is_adornment_char(current) && valid_symbols[T_UNDERLINE]) {
     return parse_underline(scanner);
   }
 
@@ -350,10 +349,6 @@ static bool rst_scanner_scan(RSTScanner* scanner)
     return parse_field_mark(scanner);
   }
 
-  if (current == ':' && valid_symbols[T_FIELD_MARK_END]) {
-    return parse_field_mark_end(scanner);
-  }
-
   if (is_abc(current) && valid_symbols[T_STANDALONE_HYPERLINK]) {
     return parse_standalone_hyperlink(scanner);
   }
@@ -363,7 +358,7 @@ static bool rst_scanner_scan(RSTScanner* scanner)
       && !is_start_char(current)
       && !is_end_char(current)
       && valid_symbols[T_REFERENCE_BARE_NAME]) {
-    return parse_reference(scanner);
+    return parse_reference_bare_name(scanner);
   }
 
   if (current == '\\' && valid_symbols[T_ESCAPE_SEQUENCE]) {

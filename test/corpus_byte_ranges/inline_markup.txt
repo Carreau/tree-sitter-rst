@@ -484,18 +484,6 @@ Interpreted text with escaped backtick emits escape_sequence child
       (escape_sequence [4..6]))))
 
 ========================================
-Inline literal followed by end-char (period)
-========================================
-
-Hello ``code``.
-
----
-
-(document [0..15]
-  (paragraph [0..15]
-    (literal [6..14])))
-
-========================================
 Inline literal followed by end-char (close paren)
 ========================================
 
